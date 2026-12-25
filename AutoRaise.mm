@@ -917,10 +917,10 @@ NSMutableDictionary *parameters = [[NSMutableDictionary alloc] init];
             trimmedLine = [line stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
             if (not [trimmedLine hasPrefix: @"#"]) {
                 components = [trimmedLine componentsSeparatedByString: @"="];
-                if ([components count] == 2) {
+                if ([components count] >= 2) {
                     for (id key in parametersDictionary) {
                        trimmedKey = [components[0] stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
-                       trimmedValue = [components[1] stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
+                       trimmedValue = [[trimmedLine substringFromIndex: [components[0] length] + 1] stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
                        noQuotesValue = [trimmedValue stringByReplacingOccurrencesOfString: @"\"" withString: @""];
                        if ([trimmedKey isEqual: key]) { parameters[key] = noQuotesValue; }
                     }

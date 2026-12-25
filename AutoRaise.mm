@@ -1604,7 +1604,8 @@ int main(int argc, const char * argv[]) {
         } else { ignoreT = [[NSMutableArray alloc] init]; }
 
         for (id ignoreTitle in ignoreT) {
-            printf("  * ignoreTitle: %s\n", [ignoreTitle UTF8String]);
+            bool valid = [NSRegularExpression regularExpressionWithPattern: ignoreTitle options: 0 error: NULL];
+            printf("  * ignoreTitle: %s%s\n", [ignoreTitle UTF8String], valid ? "" : " (invalid, ignored)");
         }
         ignoreTitles = [ignoreT copy];
 

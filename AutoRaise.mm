@@ -1280,7 +1280,7 @@ void onTick() {
         if (_mouseWindow) {
             pid_t mouseWindow_pid;
             if (AXUIElementGetPid(_mouseWindow, &mouseWindow_pid) == kAXErrorSuccess) {
-                CGWindowID mouseWindow_id;
+                CGWindowID mouseWindow_id = kCGNullWindowID;
                 _AXUIElementGetWindow(_mouseWindow, &mouseWindow_id);
                 bool mouseWindowPresent = mouseWindow_id != lastDestroyedMouseWindow_id;
                 if (mouseWindowPresent) {
@@ -1352,7 +1352,7 @@ void onTick() {
                     needs_raise = false;
                     if (verbose) { NSLog(@"Excluding offscreen window"); }
                 }
-                CGWindowID focusedWindow_id;
+                CGWindowID focusedWindow_id = kCGNullWindowID;
 #ifdef FOCUS_FIRST
                 ProcessSerialNumber mouseWindow_psn;
                 ProcessSerialNumber focusedWindow_psn;

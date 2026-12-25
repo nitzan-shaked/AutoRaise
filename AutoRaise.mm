@@ -62,6 +62,8 @@ static CGPoint oldCorrectedPoint = {0, 0};
 // An activation needs time to complete. One that is followed within a few milliseconds
 // by another is dropped, and focusing a window within about 20 milliseconds is undone.
 #define REFOCUS_DELAY_MS 50
+// How long to wait for an application to answer an accessibility call.
+#define AX_TIMEOUT_S 0.5
 
 #define SCALE_DELAY_MS 400 // The moment the mouse scaling should start, feel free to modify.
 #define SCALE_DURATION_MS (SCALE_DELAY_MS+600) // Mouse scale duration, feel free to modify.
@@ -1647,6 +1649,9 @@ int main(int argc, const char * argv[]) {
         NSDictionary * options = @{(id) CFBridgingRelease(kAXTrustedCheckOptionPrompt): @YES};
         bool trusted = AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef) options);
         if (verbose) { NSLog(@"AXIsProcessTrusted: %s", trusted ? "YES" : "NO"); }
+
+        // set on the system wide element it applies to all elements
+        AXUIElementSetMessagingTimeout(_accessibility_object, AX_TIMEOUT_S);
 
         CGSGetCursorScale(CGSMainConnectionID(), &oldScale);
         if (verbose) { NSLog(@"System cursor scale: %f", oldScale); }

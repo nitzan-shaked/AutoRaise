@@ -1133,6 +1133,7 @@ bool appActivated() {
     // not when the warp was skipped on purpose: nothing moved and nothing is lost.
     bool scaleCursor = true;
     if (_activatedWindow) {
+        CGPoint cg_pos;
         bool sameScreen = false;
         if (warpOnlyAcrossScreens) {
             CGEventRef _event = CGEventCreate(NULL);
@@ -1144,6 +1145,8 @@ bool appActivated() {
         if (sameScreen) {
             if (verbose) { NSLog(@"Not warping within the same screen"); }
             scaleCursor = false;
+        } else if (!windowPosition(_activatedWindow, &cg_pos)) {
+            if (verbose) { NSLog(@"Window is gone, not warping"); }
         } else {
             if (verbose) { NSLog(@"Warp mouse"); }
             CGWarpMouseCursorPosition(get_mousepoint(_activatedWindow));

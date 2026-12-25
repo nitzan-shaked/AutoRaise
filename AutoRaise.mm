@@ -1591,6 +1591,9 @@ int main(int argc, const char * argv[]) {
                 [parameters[kIgnoreApps] componentsSeparatedByString:@","]];
         } else { ignoreA = [[NSMutableArray alloc] init]; }
 
+        for (NSUInteger i = 0; i < ignoreA.count; i++) {
+            ignoreA[i] = [ignoreA[i] stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
+        }
         for (id ignoreApp in ignoreA) {
             printf("  * ignoreApp: %s\n", [ignoreApp UTF8String]);
         }
@@ -1614,6 +1617,9 @@ int main(int argc, const char * argv[]) {
                 [parameters[kStayFocusedBundleIds] componentsSeparatedByString: @","]];
         } else { stayFocused = [[NSMutableArray alloc] init]; }
 
+        for (NSUInteger i = 0; i < stayFocused.count; i++) {
+            stayFocused[i] = [stayFocused[i] stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
+        }
         for (id stayFocusedBundleId in stayFocused) {
             printf("  * stayFocusedBundleId: %s\n", [stayFocusedBundleId UTF8String]);
         }

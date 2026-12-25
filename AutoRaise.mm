@@ -409,7 +409,10 @@ AXUIElementRef fallback(CGPoint point) {
         } else {
             pid_t frontmost_pid = [[[NSWorkspace sharedWorkspace]
                 frontmostApplication] processIdentifier];
-            if (pid != frontmost_pid) { activate(pid); }
+            NSString * name = [NSRunningApplication
+                runningApplicationWithProcessIdentifier: pid].localizedName;
+            bool listed = name && [ignoreApps containsObject: name];
+            if (pid != frontmost_pid && listed == invertIgnoreApps) { activate(pid); }
         }
     }
 

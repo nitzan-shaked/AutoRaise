@@ -151,6 +151,7 @@ static bool propagateMouseMoved = false;
 static bool requireMouseStop = true;
 static bool requireMultipleScreens = false;
 static bool requireScreenChange = false;
+static bool coverSmallerWindows = false;
 static bool ignoreSpaceChanged = false;
 static bool invertDisableKey = false;
 static bool invertIgnoreApps = false;
@@ -848,6 +849,7 @@ const NSString *kAltTaskSwitcher = @"altTaskSwitcher";
 const NSString *kRequireMouseStop = @"requireMouseStop";
 const NSString *kRequireMultipleScreens = @"requireMultipleScreens";
 const NSString *kRequireScreenChange = @"requireScreenChange";
+const NSString *kCoverSmallerWindows = @"coverSmallerWindows";
 const NSString *kWarpOnlyAcrossScreens = @"warpOnlyAcrossScreens";
 const NSString *kIgnoreSpaceChanged = @"ignoreSpaceChanged";
 const NSString *kStayFocusedBundleIds = @"stayFocusedBundleIds";
@@ -862,11 +864,13 @@ const NSString *kDisableKey = @"disableKey";
 const NSString *kFocusDelay = @"focusDelay";
 NSArray *parametersDictionary = @[kDelay, kWarpX, kWarpY, kScale, kWarpOnlyAcrossScreens,
     kVerbose, kAltTaskSwitcher, kFocusDelay, kRequireMouseStop, kRequireMultipleScreens, kRequireScreenChange,
+    kCoverSmallerWindows,
     kIgnoreSpaceChanged, kInvertDisableKey, kInvertIgnoreApps, kIgnoreApps, kIgnoreTitles,
     kStayFocusedBundleIds, kDisableKey, kMouseDelta, kPollMillis];
 #else
 NSArray *parametersDictionary = @[kDelay, kWarpX, kWarpY, kScale, kWarpOnlyAcrossScreens,
     kVerbose, kAltTaskSwitcher, kRequireMouseStop, kRequireMultipleScreens, kRequireScreenChange, kIgnoreSpaceChanged,
+    kCoverSmallerWindows,
     kInvertDisableKey, kInvertIgnoreApps, kIgnoreApps, kIgnoreTitles, kStayFocusedBundleIds,
     kDisableKey, kMouseDelta, kPollMillis];
 #endif
@@ -1379,7 +1383,8 @@ void onTick() {
                             if (verbose) { NSLog(@"Excluding same screen"); }
                         }
                         needs_raise_and_not_contained_within = needs_raise &&
-                            !contained_within(_focusedWindow, _mouseWindow);
+                            ((coverSmallerWindows && mouseWindow_pid != frontmost_pid) ||
+                            !contained_within(_focusedWindow, _mouseWindow));
 #ifdef FOCUS_FIRST
                         if (!focus_first) {
 #endif
@@ -1529,6 +1534,7 @@ int main(int argc, const char * argv[]) {
         requireMouseStop   = [parameters[kRequireMouseStop] boolValue];
         requireMultipleScreens = [parameters[kRequireMultipleScreens] boolValue];
         requireScreenChange = [parameters[kRequireScreenChange] boolValue];
+        coverSmallerWindows = [parameters[kCoverSmallerWindows] boolValue];
         warpOnlyAcrossScreens = [parameters[kWarpOnlyAcrossScreens] boolValue];
         ignoreSpaceChanged = [parameters[kIgnoreSpaceChanged] boolValue];
         invertIgnoreApps   = [parameters[kInvertIgnoreApps] boolValue];
@@ -1546,6 +1552,7 @@ int main(int argc, const char * argv[]) {
         printf("  -requireMouseStop <true|false>\n");
         printf("  -requireMultipleScreens <true|false>\n");
         printf("  -requireScreenChange <true|false>\n");
+        printf("  -coverSmallerWindows <true|false>\n");
         printf("  -ignoreSpaceChanged <true|false>\n");
         printf("  -invertDisableKey <true|false>\n");
         printf("  -invertIgnoreApps <true|false>\n");
@@ -1583,6 +1590,7 @@ int main(int argc, const char * argv[]) {
         printf("  * requireMouseStop: %s\n", requireMouseStop ? "true" : "false");
         printf("  * requireMultipleScreens: %s\n", requireMultipleScreens ? "true" : "false");
         printf("  * requireScreenChange: %s\n", requireScreenChange ? "true" : "false");
+        printf("  * coverSmallerWindows: %s\n", coverSmallerWindows ? "true" : "false");
         printf("  * ignoreSpaceChanged: %s\n", ignoreSpaceChanged ? "true" : "false");
         printf("  * invertDisableKey: %s\n", invertDisableKey ? "true" : "false");
         printf("  * invertIgnoreApps: %s\n", invertIgnoreApps ? "true" : "false");

@@ -71,6 +71,7 @@ static CGPoint oldCorrectedPoint = {0, 0};
 
 #ifdef FOCUS_FIRST
 #define kCPSUserGenerated 0x200
+#define kCPSNoWindows 0x400
 extern "C" CGError SLPSPostEventRecordTo(ProcessSerialNumber *psn, uint8_t *bytes);
 extern "C" CGError _SLPSSetFrontProcessWithOptions(
   ProcessSerialNumber *psn, uint32_t wid, uint32_t mode);
@@ -153,6 +154,8 @@ static bool requireMouseStop = true;
 static bool requireMultipleScreens = false;
 static bool requireScreenChange = false;
 static bool coverSmallerWindows = false;
+static bool blurOnDesktop = false;
+static bool desktopFocused = false;
 static bool ignoreSpaceChanged = false;
 static bool invertDisableKey = false;
 static bool invertIgnoreApps = false;
@@ -552,6 +555,40 @@ AXUIElementRef get_mousewindow(CGPoint point) {
     return _window;
 }
 
+// The desktop reports itself as its window, but it is a scroll area of Finder
+inline bool is_desktop(AXUIElementRef _window) {
+    pid_t pid;
+    bool desktop = false;
+    CFStringRef _role = NULL;
+    AXUIElementCopyAttributeValue(_window, kAXRoleAttribute, (CFTypeRef *) &_role);
+    if (_role) {
+        desktop = CFEqual(_role, kAXScrollAreaRole) &&
+            AXUIElementGetPid(_window, &pid) == kAXErrorSuccess &&
+            [[NSRunningApplication runningApplicationWithProcessIdentifier: pid].bundleIdentifier
+            isEqual: FinderBundleId];
+        CFRelease(_role);
+    }
+
+    if (verbose && desktop) { NSLog(@"Mouse on desktop"); }
+    return desktop;
+}
+
+// Activates Finder like a click on the desktop does, without raising its windows
+void focus_desktop() {
+    NSRunningApplication * finder = [[NSRunningApplication
+        runningApplicationsWithBundleIdentifier: FinderBundleId] firstObject];
+    if (!finder) { return; }
+    if (verbose) { NSLog(@"Focus desktop"); }
+#ifdef FOCUS_FIRST
+    ProcessSerialNumber finder_psn;
+    if (GetProcessForPID(finder.processIdentifier, &finder_psn)) { return; }
+    _SLPSSetFrontProcessWithOptions(&finder_psn, 0, kCPSNoWindows);
+#else
+    activate(finder.processIdentifier);
+#endif
+    desktopFocused = true;
+}
+
 inline bool windowPosition(AXUIElementRef _window, CGPoint * position) {
     bool found = false;
     AXValueRef _pos = NULL;
@@ -862,6 +899,7 @@ const NSString *kRequireMouseStop = @"requireMouseStop";
 const NSString *kRequireMultipleScreens = @"requireMultipleScreens";
 const NSString *kRequireScreenChange = @"requireScreenChange";
 const NSString *kCoverSmallerWindows = @"coverSmallerWindows";
+const NSString *kBlurOnDesktop = @"blurOnDesktop";
 const NSString *kWarpOnlyAcrossScreens = @"warpOnlyAcrossScreens";
 const NSString *kIgnoreSpaceChanged = @"ignoreSpaceChanged";
 const NSString *kStayFocusedBundleIds = @"stayFocusedBundleIds";
@@ -877,13 +915,13 @@ const NSString *kFocusDelay = @"focusDelay";
 NSArray *parametersDictionary = @[kDelay, kWarpX, kWarpY, kScale, kWarpOnlyAcrossScreens,
     kVerbose, kAltTaskSwitcher, kFocusDelay, kRequireMouseStop, kRequireMultipleScreens, kRequireScreenChange,
     kCoverSmallerWindows,
-    kIgnoreSpaceChanged, kInvertDisableKey, kInvertIgnoreApps, kIgnoreApps, kIgnoreTitles,
+    kBlurOnDesktop, kIgnoreSpaceChanged, kInvertDisableKey, kInvertIgnoreApps, kIgnoreApps, kIgnoreTitles,
     kStayFocusedBundleIds, kDisableKey, kMouseDelta, kPollMillis];
 #else
 NSArray *parametersDictionary = @[kDelay, kWarpX, kWarpY, kScale, kWarpOnlyAcrossScreens,
     kVerbose, kAltTaskSwitcher, kRequireMouseStop, kRequireMultipleScreens, kRequireScreenChange, kIgnoreSpaceChanged,
     kCoverSmallerWindows,
-    kInvertDisableKey, kInvertIgnoreApps, kIgnoreApps, kIgnoreTitles, kStayFocusedBundleIds,
+    kBlurOnDesktop, kInvertDisableKey, kInvertIgnoreApps, kIgnoreApps, kIgnoreTitles, kStayFocusedBundleIds,
     kDisableKey, kMouseDelta, kPollMillis];
 #endif
 NSMutableDictionary *parameters = [[NSMutableDictionary alloc] init];
@@ -1300,7 +1338,23 @@ void onTick() {
             return;
         }
 
+        bool finder_app = [frontmostApp.bundleIdentifier isEqual: FinderBundleId];
+        desktopFocused = desktopFocused && finder_app;
+
         AXUIElementRef _mouseWindow = get_mousewindow(mousePoint);
+        if (blurOnDesktop && _mouseWindow && is_desktop(_mouseWindow)) {
+            CFRelease(_mouseWindow);
+            _mouseWindow = NULL;
+            raiseTimes = 0;
+            // not after a space change, the mouse did not move to the desktop then
+            if (!finder_app && (mouseMoved || delayTicks) && !capture_active()) {
+                if (!delayTicks) { delayTicks = delayCount; }
+                if (delayTicks == 1) {
+                    delayTicks = 0;
+                    focus_desktop();
+                }
+            }
+        }
         if (_mouseWindow) {
             pid_t mouseWindow_pid;
             if (AXUIElementGetPid(_mouseWindow, &mouseWindow_pid) == kAXErrorSuccess) {
@@ -1386,8 +1440,9 @@ void onTick() {
                 ProcessSerialNumber focusedWindow_psn;
                 ProcessSerialNumber * _focusedWindow_psn = NULL;
 #endif
-                bool needs_raise_and_not_contained_within = false;
-                if (needs_raise) {
+                // Finder can still report one of its windows as the focused one
+                bool needs_raise_and_not_contained_within = needs_raise && desktopFocused;
+                if (needs_raise && !desktopFocused) {
                     pid_t frontmost_pid = frontmostApp.processIdentifier;
                     AXUIElementRef _frontmostApp = AXUIElementCreateApplication(frontmost_pid);
                     AXUIElementRef _focusedWindow = NULL;
@@ -1448,6 +1503,7 @@ void onTick() {
                     }
                     if (raiseTimes || delayTicks == 1) {
                         delayTicks = 0; // disable delay
+                        desktopFocused = false;
 
                         if (raiseTimes) { raiseTimes--; }
                         else { raiseTimes = 3; }
@@ -1557,6 +1613,7 @@ int main(int argc, const char * argv[]) {
         requireMultipleScreens = [parameters[kRequireMultipleScreens] boolValue];
         requireScreenChange = [parameters[kRequireScreenChange] boolValue];
         coverSmallerWindows = [parameters[kCoverSmallerWindows] boolValue];
+        blurOnDesktop      = [parameters[kBlurOnDesktop] boolValue];
         warpOnlyAcrossScreens = [parameters[kWarpOnlyAcrossScreens] boolValue];
         ignoreSpaceChanged = [parameters[kIgnoreSpaceChanged] boolValue];
         invertIgnoreApps   = [parameters[kInvertIgnoreApps] boolValue];
@@ -1575,6 +1632,7 @@ int main(int argc, const char * argv[]) {
         printf("  -requireMultipleScreens <true|false>\n");
         printf("  -requireScreenChange <true|false>\n");
         printf("  -coverSmallerWindows <true|false>\n");
+        printf("  -blurOnDesktop <true|false>\n");
         printf("  -ignoreSpaceChanged <true|false>\n");
         printf("  -invertDisableKey <true|false>\n");
         printf("  -invertIgnoreApps <true|false>\n");
@@ -1613,6 +1671,7 @@ int main(int argc, const char * argv[]) {
         printf("  * requireMultipleScreens: %s\n", requireMultipleScreens ? "true" : "false");
         printf("  * requireScreenChange: %s\n", requireScreenChange ? "true" : "false");
         printf("  * coverSmallerWindows: %s\n", coverSmallerWindows ? "true" : "false");
+        printf("  * blurOnDesktop: %s\n", blurOnDesktop ? "true" : "false");
         printf("  * ignoreSpaceChanged: %s\n", ignoreSpaceChanged ? "true" : "false");
         printf("  * invertDisableKey: %s\n", invertDisableKey ? "true" : "false");
         printf("  * invertIgnoreApps: %s\n", invertIgnoreApps ? "true" : "false");

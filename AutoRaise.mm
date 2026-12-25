@@ -132,6 +132,7 @@ static NSArray * pwas = @[
 static NSArray * AppsRaisingOnFocus = @[@"IntelliJ IDEA", @"PyCharm", @"WebStorm", @"Arc", @"Dia"];
 static NSString * const DockBundleId = @"com.apple.dock";
 static NSString * const FinderBundleId = @"com.apple.finder";
+static NSString * const MailBundleId = @"com.apple.mail";
 static NSString * const LittleSnitchBundleId = @"at.obdev.littlesnitch";
 static NSString * const AssistiveControl = @"AssistiveControl";
 static NSString * const MissionControl = @"Mission Control";
@@ -1323,10 +1324,11 @@ void onTick() {
 #endif
                 bool needs_raise = !invertIgnoreApps && mouseWindowPresent;
                 AXUIElementRef _mouseWindowApp = AXUIElementCreateApplication(mouseWindow_pid);
-                if (needs_raise && titleEquals(_mouseWindow, @[NoTitle, Untitled])) {
-                    needs_raise = is_main_window(_mouseWindowApp, _mouseWindow, is_pwa(
-                        [NSRunningApplication runningApplicationWithProcessIdentifier:
-                        mouseWindow_pid].bundleIdentifier));
+                NSString * bundleId = [NSRunningApplication
+                    runningApplicationWithProcessIdentifier: mouseWindow_pid].bundleIdentifier;
+                if (needs_raise && titleEquals(_mouseWindow,
+                    [bundleId isEqual: MailBundleId] ? @[NoTitle, Untitled] : @[NoTitle])) {
+                    needs_raise = is_main_window(_mouseWindowApp, _mouseWindow, is_pwa(bundleId));
                     if (verbose && !needs_raise) { NSLog(@"Excluding window"); }
                 } else if (needs_raise &&
                     titleEquals(_mouseWindow, @[BartenderBar, Zim, AppStoreSearchResults], ignoreTitles)) {

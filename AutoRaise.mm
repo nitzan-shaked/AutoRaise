@@ -1303,18 +1303,20 @@ void onTick() {
                             &axObserver
                         );
 
-                        AXObserverAddNotification(
-                            axObserver,
-                            _mouseWindow,
-                            kAXUIElementDestroyedNotification,
-                            (void *) ((uint64_t) mouseWindow_id)
-                        );
+                        if (axObserver) {
+                            AXObserverAddNotification(
+                                axObserver,
+                                _mouseWindow,
+                                kAXUIElementDestroyedNotification,
+                                (void *) ((uint64_t) mouseWindow_id)
+                            );
 
-                        CFRunLoopAddSource(
-                            CFRunLoopGetCurrent(),
-                            AXObserverGetRunLoopSource(axObserver),
-                            kCFRunLoopCommonModes
-                        );
+                            CFRunLoopAddSource(
+                                CFRunLoopGetCurrent(),
+                                AXObserverGetRunLoopSource(axObserver),
+                                kCFRunLoopCommonModes
+                            );
+                        }
                     }
                 } else if (verbose) { NSLog(@"Mouse window not present"); }
 
